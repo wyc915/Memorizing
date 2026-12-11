@@ -121,3 +121,18 @@ test('stats / sections 統計', () => {
   const secs = quiz.sections(cards);
   assert.strictEqual(secs.reduce((a, x) => a + x.count, 0), cards.length);
 });
+
+test('toMastery 與 stats.learningBy：依還差幾次答對分組', () => {
+  const progress = {};
+  const [a, b, c, d] = cards;
+  quiz.recordAnswer(progress, a.id, true); quiz.recordAnswer(progress, a.id, true); // streak 2 → 差 1 次
+  quiz.recordAnswer(progress, b.id, true); // streak 1 → 差 2 次
+  quiz.recordAnswer(progress, c.id, true); quiz.recordAnswer(progress, c.id, false); // streak 0 → 剛答錯
+  for (let i = 0; i < 3; i++) quiz.recordAnswer(progress, d.id, true); // 已熟記
+  assert.deepStrictEqual([a, b, c, d].map((x) => quiz.toMastery(progress[x.id])), [1, 2, 3, 0]);
+  assert.strictEqual(quiz.toMastery(undefined), null);
+  const s = quiz.stats(cards, progress);
+  assert.deepStrictEqual(s.learningBy, { near: 1, mid: 1, reset: 1 });
+  assert.strictEqual(s.learning, 3);
+  assert.strictEqual(s.mastered, 1);
+});

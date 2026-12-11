@@ -78,6 +78,23 @@ const settings = Object.assign({ n: 20, level: 'all', section: 'all' }, JSON.par
 const saveSettings = () => localStorage.setItem('quizSettings', JSON.stringify(settings));
 
 // ---------- 首頁 ----------
+// 學習中再拆成 差 1 次／差 2 次／剛答錯，點「差 1 次」直接看那些字
+function learningBreakdown(s) {
+  if (!s.learning) return '';
+  const b = s.learningBy;
+  const parts = [['near', '差 1 次', b.near], ['mid', '差 2 次', b.mid], ['zero', '剛答錯', b.reset]];
+  return `
+      <div class="lbreak">
+        <div class="lbreak-head">學習中 ${s.learning} 個字，離熟記還差：</div>
+        <div class="lbar">${parts.filter((p) => p[2]).map(([k, , n]) => `<i class="${k}" style="flex:${n}"></i>`).join('')}</div>
+        <div class="llegend">
+          ${parts.map(([k, name, n]) => k === 'near' && n
+            ? `<a class="lg ${k}" href="#/words/near"><i></i>${name} <b>${n}</b><span class="go">看這些字 →</span></a>`
+            : `<span class="lg ${k}"><i></i>${name} <b>${n}</b></span>`).join('')}
+        </div>
+      </div>`;
+}
+
 async function renderHome() {
   const meta = await api('/api/meta');
   const s = meta.stats;
@@ -102,6 +119,7 @@ async function renderHome() {
         <div class="stat"><b>${s.new}</b><span>未考</span></div>
       </div>
       <div class="progressbar"><i class="m" style="width:${pct(s.mastered)}"></i><i class="l" style="width:${pct(s.learning)}"></i></div>
+      ${learningBreakdown(s)}
     </div>
 
     <div class="card settings">
@@ -272,7 +290,7 @@ async function renderWords() {
   <div class="list-tools">
     <input class="search" id="q" placeholder="搜尋英文或中文…" value="${esc(listState.q)}">
     <div class="seg" id="statusSeg">
-      ${[['all', '全部'], ['new', '未考'], ['learning', '學習中'], ['mastered', '已熟記']].map(([k, v]) => `<button class="${listState.status === k ? 'on' : ''}" data-v="${k}">${v}</button>`).join('')}
+      ${[['all', '全部'], ['new', '未考'], ['learning', '學習中'], ['near', '快熟記'], ['mastered', '已熟記']].map(([k, v]) => `<button class="${listState.status === k ? 'on' : ''}" data-v="${k}">${v}</button>`).join('')}
     </div>
   </div>
   <div id="list"></div>
@@ -290,6 +308,7 @@ async function renderWords() {
   $app.querySelector('#statusSeg').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     listState.status = b.dataset.v;
+    if (location.hash !== '#/words') history.replaceState(null, '', '#/words');
     $app.querySelectorAll('#statusSeg button').forEach((x) => x.classList.toggle('on', x === b));
     drawList();
   });
@@ -341,10 +360,21 @@ async function importProgress(file) {
   }
 }
 
+// 學習中的字顯示進度點：亮幾顆 = 已連續答對幾次，全亮就是已熟記
+function masteryTag(w) {
+  const title = w.progress ? `考過 ${w.progress.seen} 次，答對 ${w.progress.correct} 次` : '還沒考過';
+  if (w.status !== 'learning') return `<span class="tag ${w.status}" title="${title}">${w.status === 'mastered' ? '✓ ' : ''}${STATUS_NAME[w.status]}</span>`;
+  const total = w.progress.streak + w.toGo;
+  const pips = Array.from({ length: total }, (_, i) => `<i class="${i < w.progress.streak ? 'on' : ''}"></i>`).join('');
+  const label = w.progress.streak === 0 ? '剛答錯' : `差 ${w.toGo} 次`;
+  const cls = w.progress.streak === 0 ? 'zero' : w.toGo === 1 ? 'near' : 'mid';
+  return `<span class="tag learning ${cls}" title="${title}，再連續答對 ${w.toGo} 次就熟記"><span class="pips">${pips}</span>${label}</span>`;
+}
+
 function drawList() {
   const kw = listState.q.trim().toLowerCase();
   const items = wordsCache.filter((w) =>
-    (listState.status === 'all' || w.status === listState.status) &&
+    (listState.status === 'all' || w.status === listState.status || (listState.status === 'near' && w.toGo === 1)) &&
     (!kw || w.word.toLowerCase().includes(kw) || w.meaning.includes(kw)));
   const groups = new Map();
   for (const w of items) {
@@ -352,7 +382,10 @@ function drawList() {
     groups.get(w.sectionNo).items.push(w);
   }
   const $list = $app.querySelector('#list');
-  if (!items.length) { $list.innerHTML = '<div class="card empty">沒有符合的單字</div>'; return; }
+  if (!items.length) {
+    $list.innerHTML = `<div class="card empty">${listState.status === 'near' && !kw ? '目前沒有差 1 次就熟記的字，多考幾回就會出現。' : '沒有符合的單字'}</div>`;
+    return;
+  }
   $list.innerHTML = [...groups].map(([no, g]) => `
     <section class="card sec-block">
       <h2><span class="n">${no}</span>${esc(g.title)}<span class="c">${g.items.length} 個</span></h2>
@@ -361,7 +394,7 @@ function drawList() {
           <div class="wrow">
             ${speakBtn(w.word)}
             <div class="txt"><div class="en">${esc(w.word)}</div><div class="zh">${esc(w.meaning)}</div></div>
-            <span class="tag ${w.status}" title="${w.progress ? `考過 ${w.progress.seen} 次，答對 ${w.progress.correct} 次` : '還沒考過'}">${STATUS_NAME[w.status]}</span>
+            ${masteryTag(w)}
           </div>`).join('')}
       </div>
     </section>`).join('');
@@ -378,7 +411,11 @@ async function route() {
   try {
     const m = h.match(/^#\/quiz\/(read|listen)$/);
     if (m) return await startQuiz(m[1]);
-    if (h.startsWith('#/words')) return await renderWords();
+    if (h.startsWith('#/words')) {
+      const f = h.split('/')[2];
+      if (f) listState.status = f;
+      return await renderWords();
+    }
     return await renderHome();
   } catch (e) {
     $app.innerHTML = STATIC

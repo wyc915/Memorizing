@@ -33,7 +33,7 @@
       return { sections: Q.sections(cards), stats: Q.stats(cards, progress), source };
     }
     if (method === 'GET' && p === '/api/words') {
-      return cards.map((c) => ({ ...c, status: Q.status(progress[c.id]), progress: progress[c.id] || null }));
+      return cards.map((c) => ({ ...c, status: Q.status(progress[c.id]), toGo: Q.toMastery(progress[c.id]), progress: progress[c.id] || null }));
     }
     if (method === 'GET' && p === '/api/quiz') {
       const s = url.searchParams;

@@ -65,7 +65,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { sections: quiz.sections(cards), stats: quiz.stats(cards, progress), source: path.basename(wordFile) });
     }
     if (req.method === 'GET' && p === '/api/words') {
-      return send(res, 200, cards.map((c) => ({ ...c, status: quiz.status(progress[c.id]), progress: progress[c.id] || null })));
+      return send(res, 200, cards.map((c) => ({ ...c, status: quiz.status(progress[c.id]), toGo: quiz.toMastery(progress[c.id]), progress: progress[c.id] || null })));
     }
     if (req.method === 'GET' && p === '/api/quiz') {
       const n = Math.max(1, Math.min(100, Number(url.searchParams.get('n')) || 20));
