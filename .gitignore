@@ -1,0 +1,4 @@
+progress.json
+progress.json.tmp
+.claude/
+node_modules/
