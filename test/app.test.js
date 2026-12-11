@@ -97,3 +97,27 @@ test('recordAnswer: 答錯 streak 歸零', () => {
   quiz.recordAnswer(p, 'x', false);
   assert.deepStrictEqual([p.x.seen, p.x.streak, p.x.lastResult], [3, 0, 'wrong']);
 });
+
+test('sanitizeProgress: 只保留合法的字與欄位', () => {
+  const ids = new Set(['1:a', '1:b']);
+  const out = quiz.sanitizeProgress({
+    '1:a': { seen: 3, correct: 2, wrong: 1, streak: 1, lastSeen: 1700000000000, lastResult: 'correct', extra: 'x' },
+    '1:b': { seen: 'oops' },
+    'zz:unknown': { seen: 1, correct: 1, wrong: 0, streak: 1, lastSeen: 1, lastResult: 'correct' },
+  }, ids);
+  assert.deepStrictEqual(Object.keys(out), ['1:a']);
+  assert.deepStrictEqual(out['1:a'], { seen: 3, correct: 2, wrong: 1, streak: 1, lastSeen: 1700000000000, lastResult: 'correct' });
+  assert.throws(() => quiz.sanitizeProgress(null, ids));
+  assert.throws(() => quiz.sanitizeProgress([1, 2], ids));
+});
+
+test('stats / sections 統計', () => {
+  const progress = {};
+  quiz.recordAnswer(progress, cards[0].id, true);
+  const s = quiz.stats(cards, progress);
+  assert.strictEqual(s.total, cards.length);
+  assert.strictEqual(s.learning, 1);
+  assert.strictEqual(s.new, cards.length - 1);
+  const secs = quiz.sections(cards);
+  assert.strictEqual(secs.reduce((a, x) => a + x.count, 0), cards.length);
+});

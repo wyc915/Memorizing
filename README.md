@@ -6,6 +6,8 @@
 
 <p align="center"><img src="docs/screenshots/home.jpg" width="720" alt="首頁"></p>
 
+<p align="center">👉 <b>線上版：<a href="https://wyc915.github.io/Memorizing/">https://wyc915.github.io/Memorizing/</a></b>（GitHub Pages，免安裝，紀錄存在瀏覽器）</p>
+
 ## 功能
 
 ### 兩種測驗：看英文、聽英文，都選中文
@@ -40,7 +42,7 @@
 
 ### 單字列表
 
-依章節列出所有單字，可以搜尋英文或中文，也可以篩選未考／學習中／已熟記，每個字都有讀音按鈕。
+依章節列出所有單字，可以搜尋英文或中文，也可以篩選未考／學習中／已熟記，每個字都有讀音按鈕。頁面最下方可以**匯出／匯入學習紀錄**（JSON 檔），用來備份，或在電腦版和線上版之間搬移紀錄。
 
 <p align="center"><img src="docs/screenshots/words.jpg" width="720" alt="單字列表"></p>
 
@@ -69,6 +71,19 @@ tailscale serve --bg --https=3443 http://127.0.0.1:3000
 ```
 
 手機打開 `https://<你的電腦名稱>.<tailnet>.ts.net:3443/` 即可，只有你的 tailnet 能連。不再需要時執行 `tailscale serve --https=3443 off` 關閉。
+
+## GitHub Pages 線上版
+
+`gh-pages` 分支放的是純靜態版本：單字表預先轉成 `words.json`，抽題邏輯直接在瀏覽器執行，學習紀錄存在該瀏覽器的 localStorage。功能和電腦版相同，但**紀錄不會和電腦版互通**，換裝置或清除瀏覽器資料前請先在單字列表頁匯出。
+
+更新單字或程式後重新部署：
+
+```bash
+node scripts/build-static.js     # 產生 dist/
+cd dist
+git init -b gh-pages && git add -A && git commit -m "Deploy"
+git push -f https://github.com/wyc915/Memorizing.git gh-pages
+```
 
 ## 單字表格式
 
@@ -104,6 +119,8 @@ server.js            Node.js 內建 http 伺服器與 API
 lib/parser.js        解析 Markdown 單字表
 lib/quiz.js          加權抽題、選項產生、學習紀錄
 public/              前端頁面（HTML / CSS / JS）、icon、manifest
+static/local-api.js  靜態版用：在瀏覽器裡模擬 API，紀錄存 localStorage
+scripts/build-static.js  產生 GitHub Pages 用的 dist/
 test/app.test.js     解析與抽題邏輯的測試
 ```
 

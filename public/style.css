@@ -221,6 +221,10 @@ select {
 .tag.learning { background: var(--accent-soft); color: var(--accent-deep); }
 .tag.mastered { background: var(--ok-soft); color: var(--ok); }
 .empty { text-align: center; padding: 40px; color: var(--ink-soft); }
+.backup { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 16px 18px; }
+.backup-txt { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.backup-txt span { color: var(--ink-soft); font-size: 13px; }
+.backup-btns { display: flex; gap: 8px; }
 .reset { margin-top: 30px; text-align: center; }
 .reset button { border: none; background: none; color: var(--ink-soft); font-size: 13px; text-decoration: underline; }
 

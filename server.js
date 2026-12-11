@@ -32,21 +32,6 @@ function saveProgress() {
   fs.renameSync(tmp, PROGRESS_FILE);
 }
 
-function sections() {
-  const map = new Map();
-  for (const c of cards) {
-    if (!map.has(c.sectionNo)) map.set(c.sectionNo, { no: c.sectionNo, title: c.section, level: c.level, count: 0 });
-    map.get(c.sectionNo).count++;
-  }
-  return [...map.values()];
-}
-
-function stats() {
-  const s = { new: 0, learning: 0, mastered: 0, total: cards.length };
-  for (const c of cards) s[quiz.status(progress[c.id])]++;
-  return s;
-}
-
 function send(res, code, body, type = 'application/json; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -55,7 +40,7 @@ function send(res, code, body, type = 'application/json; charset=utf-8') {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', (d) => { data += d; if (data.length > 1e5) req.destroy(); });
+    req.on('data', (d) => { data += d; if (data.length > 5e6) req.destroy(); });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
@@ -77,7 +62,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (req.method === 'GET' && p === '/api/meta') {
-      return send(res, 200, { sections: sections(), stats: stats(), source: path.basename(wordFile) });
+      return send(res, 200, { sections: quiz.sections(cards), stats: quiz.stats(cards, progress), source: path.basename(wordFile) });
     }
     if (req.method === 'GET' && p === '/api/words') {
       return send(res, 200, cards.map((c) => ({ ...c, status: quiz.status(progress[c.id]), progress: progress[c.id] || null })));
@@ -95,6 +80,15 @@ const server = http.createServer(async (req, res) => {
       const result = quiz.recordAnswer(progress, id, !!correct);
       saveProgress();
       return send(res, 200, { progress: result, status: quiz.status(result) });
+    }
+    if (req.method === 'GET' && p === '/api/progress') {
+      return send(res, 200, progress);
+    }
+    if (req.method === 'POST' && p === '/api/import') {
+      const { progress: data } = await readBody(req);
+      progress = quiz.sanitizeProgress(data, new Set(cardById.keys()));
+      saveProgress();
+      return send(res, 200, { ok: true, count: Object.keys(progress).length });
     }
     if (req.method === 'POST' && p === '/api/reset') {
       progress = {};

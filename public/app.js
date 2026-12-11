@@ -11,7 +11,11 @@ const STATUS_NAME = { new: '未考', learning: '學習中', mastered: '已熟記
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// GitHub Pages 靜態版會載入 local-api.js，改在瀏覽器裡處理（紀錄存在 localStorage）
+const STATIC = typeof window.localApi === 'function';
+
 async function api(path, opts) {
+  if (STATIC) return window.localApi(path, opts);
   const res = await fetch(path, opts);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
   return res.json();
@@ -192,7 +196,7 @@ function choose(i) {
   const correct = i === q.answer;
   quiz.results.push({ q, chosen: i, correct });
   api('/api/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: q.id, correct }) })
-    .catch(() => toast('進度儲存失敗，請確認伺服器還在執行'));
+    .catch(() => toast(STATIC ? '進度儲存失敗' : '進度儲存失敗，請確認伺服器還在執行'));
 
   $app.querySelectorAll('.opt').forEach((b, j) => {
     b.disabled = true;
@@ -272,6 +276,14 @@ async function renderWords() {
     </div>
   </div>
   <div id="list"></div>
+  <div class="backup card">
+    <div class="backup-txt"><b>學習紀錄備份</b><span>${STATIC ? '紀錄只存在這個瀏覽器，換裝置或清除資料前請先匯出。' : '可匯出到手機的網頁版，或從網頁版匯入回來。'}</span></div>
+    <div class="backup-btns">
+      <button class="btn ghost" id="exportBtn">匯出紀錄</button>
+      <button class="btn ghost" id="importBtn">匯入紀錄</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </div>
   <div class="reset"><button id="reset">重設所有學習紀錄</button></div>`;
   const qInput = $app.querySelector('#q');
   qInput.addEventListener('input', () => { listState.q = qInput.value; drawList(); });
@@ -281,6 +293,14 @@ async function renderWords() {
     $app.querySelectorAll('#statusSeg button').forEach((x) => x.classList.toggle('on', x === b));
     drawList();
   });
+  $app.querySelector('#exportBtn').addEventListener('click', exportProgress);
+  const $file = $app.querySelector('#importFile');
+  $app.querySelector('#importBtn').addEventListener('click', () => $file.click());
+  $file.addEventListener('change', async () => {
+    const f = $file.files[0];
+    $file.value = '';
+    if (f) await importProgress(f);
+  });
   $app.querySelector('#reset').addEventListener('click', async () => {
     if (!confirm('確定要清除所有學習紀錄嗎？這個動作無法復原。')) return;
     await api('/api/reset', { method: 'POST' });
@@ -288,6 +308,37 @@ async function renderWords() {
     renderWords();
   });
   drawList();
+}
+
+async function exportProgress() {
+  const progress = await api('/api/progress');
+  const blob = new Blob([JSON.stringify({ app: 'toeic-flashcards', version: 1, exportedAt: new Date().toISOString(), progress })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `多益字卡紀錄-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`已匯出 ${Object.keys(progress).length} 個字的紀錄`);
+}
+
+async function importProgress(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    return toast('檔案不是正確的 JSON');
+  }
+  const progress = data && data.progress && typeof data.progress === 'object' ? data.progress : data;
+  if (!confirm('匯入會取代目前所有的學習紀錄，確定要匯入嗎？')) return;
+  try {
+    const r = await api('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ progress }) });
+    toast(`已匯入 ${r.count} 個字的紀錄`);
+    renderWords();
+  } catch (e) {
+    toast('匯入失敗：' + e.message);
+  }
 }
 
 function drawList() {
@@ -330,7 +381,9 @@ async function route() {
     if (h.startsWith('#/words')) return await renderWords();
     return await renderHome();
   } catch (e) {
-    $app.innerHTML = `<div class="card empty">連不到伺服器：${esc(e.message)}<br>請確認已執行 <code>node server.js</code></div>`;
+    $app.innerHTML = STATIC
+      ? `<div class="card empty">載入失敗：${esc(e.message)}</div>`
+      : `<div class="card empty">連不到伺服器：${esc(e.message)}<br>請確認已執行 <code>node server.js</code></div>`;
   }
 }
 window.addEventListener('hashchange', route);
