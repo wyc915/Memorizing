@@ -68,7 +68,7 @@ test('pickCards: 熟記的字很少出現，未考的字優先', () => {
   const progress = {};
   const now = Date.now();
   const half = cards.slice(0, Math.floor(cards.length / 2));
-  half.forEach((c) => { for (let i = 0; i < 3; i++) quiz.recordAnswer(progress, c.id, true, now); });
+  half.forEach((c) => { for (let i = 0; i < quiz.MASTERED_STREAK; i++) quiz.recordAnswer(progress, c.id, true, now); });
   let masteredPicked = 0;
   for (let r = 0; r < 20; r++) {
     const picked = quiz.pickCards(cards, progress, 20, { now });
@@ -125,14 +125,17 @@ test('stats / sections 統計', () => {
 test('toMastery 與 stats.learningBy：依還差幾次答對分組', () => {
   const progress = {};
   const [a, b, c, d] = cards;
-  quiz.recordAnswer(progress, a.id, true); quiz.recordAnswer(progress, a.id, true); // streak 2 → 差 1 次
-  quiz.recordAnswer(progress, b.id, true); // streak 1 → 差 2 次
+  const M = quiz.MASTERED_STREAK;
+  assert.strictEqual(M, 2); // 連對 2 次算熟記
+  quiz.recordAnswer(progress, a.id, true); // streak 1 → 差 1 次
   quiz.recordAnswer(progress, c.id, true); quiz.recordAnswer(progress, c.id, false); // streak 0 → 剛答錯
-  for (let i = 0; i < 3; i++) quiz.recordAnswer(progress, d.id, true); // 已熟記
-  assert.deepStrictEqual([a, b, c, d].map((x) => quiz.toMastery(progress[x.id])), [1, 2, 3, 0]);
+  for (let i = 0; i < M; i++) quiz.recordAnswer(progress, d.id, true); // 已熟記
+  assert.deepStrictEqual([a, c, d].map((x) => quiz.toMastery(progress[x.id])), [1, M, 0]);
+  assert.strictEqual(quiz.status(progress[d.id]), 'mastered');
+  assert.strictEqual(progress[b.id], undefined);
   assert.strictEqual(quiz.toMastery(undefined), null);
   const s = quiz.stats(cards, progress);
-  assert.deepStrictEqual(s.learningBy, { near: 1, mid: 1, reset: 1 });
-  assert.strictEqual(s.learning, 3);
+  assert.deepStrictEqual(s.learningBy, { near: 1, mid: 0, reset: 1 });
+  assert.strictEqual(s.learning, 2);
   assert.strictEqual(s.mastered, 1);
 });

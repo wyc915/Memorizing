@@ -82,7 +82,7 @@ const saveSettings = () => localStorage.setItem('quizSettings', JSON.stringify(s
 function learningBreakdown(s) {
   if (!s.learning) return '';
   const b = s.learningBy;
-  const parts = [['near', '差 1 次', b.near], ['mid', '差 2 次', b.mid], ['zero', '剛答錯', b.reset]];
+  const parts = [['near', '差 1 次', b.near], ['mid', '差 2 次以上', b.mid], ['zero', '剛答錯', b.reset]].filter((p) => p[0] !== 'mid' || p[2]);
   return `
       <div class="lbreak">
         <div class="lbreak-head">學習中 ${s.learning} 個字，離熟記還差：</div>
