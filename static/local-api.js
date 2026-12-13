@@ -30,7 +30,7 @@
     const progress = getProgress();
 
     if (method === 'GET' && p === '/api/meta') {
-      return { sections: Q.sections(cards), stats: Q.stats(cards, progress), source };
+      return { sections: Q.sections(cards, progress), stats: Q.stats(cards, progress), source };
     }
     if (method === 'GET' && p === '/api/words') {
       return cards.map((c) => ({ ...c, status: Q.status(progress[c.id]), toGo: Q.toMastery(progress[c.id]), progress: progress[c.id] || null }));

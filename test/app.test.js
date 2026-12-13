@@ -118,8 +118,12 @@ test('stats / sections 統計', () => {
   assert.strictEqual(s.total, cards.length);
   assert.strictEqual(s.learning, 1);
   assert.strictEqual(s.new, cards.length - 1);
-  const secs = quiz.sections(cards);
+  const secs = quiz.sections(cards, progress);
   assert.strictEqual(secs.reduce((a, x) => a + x.count, 0), cards.length);
+  assert.strictEqual(secs.reduce((a, x) => a + x.newCount, 0), cards.length - 1);
+  const first = secs.find((x) => x.no === cards[0].sectionNo);
+  assert.strictEqual(first.newCount, first.count - 1);
+  assert.strictEqual(quiz.sections(cards).reduce((a, x) => a + x.newCount, 0), cards.length);
 });
 
 test('toMastery 與 stats.learningBy：依還差幾次答對分組', () => {

@@ -105,9 +105,18 @@ async function renderHome() {
   if (settings.section !== 'all' && !meta.sections.some((x) => String(x.no) === String(settings.section) && (settings.level === 'all' || x.level === settings.level))) {
     settings.section = 'all';
   }
-  const scopeCount = meta.sections
-    .filter((x) => (settings.level === 'all' || x.level === settings.level) && (settings.section === 'all' || String(x.no) === String(settings.section)))
-    .reduce((a, x) => a + x.count, 0);
+  const scopeSecs = meta.sections
+    .filter((x) => (settings.level === 'all' || x.level === settings.level) && (settings.section === 'all' || String(x.no) === String(settings.section)));
+  const scopeCount = scopeSecs.reduce((a, x) => a + x.count, 0);
+  const scopeNew = scopeSecs.reduce((a, x) => a + x.newCount, 0);
+  // 範圍內都考過了，但其他範圍還有沒考的字 → 提示換範圍，並列出哪些難度還有新字
+  let scopeHint = '';
+  if (scopeCount && !scopeNew && s.new) {
+    const left = Object.entries(LEVEL_NAME).filter(([k]) => k !== 'all')
+      .map(([k, [dot, name]]) => [dot, name, meta.sections.filter((x) => x.level === k).reduce((a, x) => a + x.newCount, 0)])
+      .filter((x) => x[2]).map(([dot, name, n]) => `${dot} ${name} ${n} 個`).join('、');
+    scopeHint = `<div class="scope-hint">這個範圍的字都考過了，這裡只會複習考過的字。換個難度或章節就能考到新字（還沒考：${left}）。</div>`;
+  }
 
   $app.innerHTML = `
   <section class="hero">
@@ -132,7 +141,8 @@ async function renderHome() {
       <label class="field">章節
         <select id="section"><option value="all">全部章節</option>${secOpts}</select>
       </label>
-      <div class="scope-count">範圍內 ${scopeCount} 個字</div>
+      <div class="scope-count">範圍內 ${scopeCount} 個字，其中未考 <b>${scopeNew}</b> 個</div>
+      ${scopeHint}
     </div>
 
     <div class="modes">

@@ -62,7 +62,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (req.method === 'GET' && p === '/api/meta') {
-      return send(res, 200, { sections: quiz.sections(cards), stats: quiz.stats(cards, progress), source: path.basename(wordFile) });
+      return send(res, 200, { sections: quiz.sections(cards, progress), stats: quiz.stats(cards, progress), source: path.basename(wordFile) });
     }
     if (req.method === 'GET' && p === '/api/words') {
       return send(res, 200, cards.map((c) => ({ ...c, status: quiz.status(progress[c.id]), toGo: quiz.toMastery(progress[c.id]), progress: progress[c.id] || null })));
